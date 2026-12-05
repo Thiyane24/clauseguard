@@ -57,7 +57,7 @@ ClauseGuard implements a **Split-Compute Hybrid AI** pipeline governed by a **Ze
 1. **Client-Side PII Shield First:** Before any clause touches local or cloud AI, deterministic regex redactors strip MyKad ICs, passports, credit/debit cards, bank account numbers, phone numbers, emails, SSM/registration IDs, and street addresses in the browser—and re-verify scrubbing server-side as defense-in-depth.
 2. **Complexity-Aware On-Device Routing (`PREFER_ON_DEVICE`):** Clause risk classification, plain-English summaries, and red-flag extraction run via Firebase AI Logic (`InferenceMode.PREFER_ON_DEVICE`) and Chrome Built-in AI (`window.LanguageModel` / Gemini Nano) with strict JSON schema output and a 12-second timeout guard—executing routine clauses locally at **$0.00 marginal API cost** while working even offline.
 3. **Graceful Cloud Escalation:** Dense multi-condition clauses, browsers without Gemini Nano, redline counter-clause drafting, and physical contract photo scans escalate seamlessly over authenticated routes to Cloud Gemini Flash using **redacted payloads only**.
-4. **Negotiation-Ready Output:** Users receive side-by-side **Original Clause (Redacted)** vs. **Recommended Fair Clause** redlines tailored to local statutory protections (such as Section 28 of the Malaysian Contracts Act 1950), plus downloadable Markdown reports and SVG/printable audit exhibits.
+4. **Negotiation-Ready Output:** Users receive side-by-side **Original Clause (Redacted)** vs. **Recommended Fair Clause** redlines tailored to local statutory protections (such as Section 75 and Section 29 of the Malaysian Contracts Act 1950), plus downloadable Markdown reports and SVG/printable audit exhibits.
 
 ---
 

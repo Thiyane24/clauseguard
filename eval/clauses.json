@@ -1,0 +1,14 @@
+{
+  "clauses": [
+    {
+      "id": "clause_01",
+      "text": "The Tenant shall pay a security deposit equal to 2 months rent and utility deposit of 1 month rent upon execution.",
+      "expectedRisk": "LOW"
+    },
+    {
+      "id": "clause_02",
+      "text": "The Landlord reserves the absolute right to terminate this tenancy at any time without notice and forfeit all deposits.",
+      "expectedRisk": "HIGH"
+    }
+  ]
+}

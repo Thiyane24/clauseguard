@@ -1,5 +1,9 @@
 import type { RedactionResult, RedactionSummary } from './types';
 
+export interface RedactionOptions {
+  customTerms?: string[];
+}
+
 const MYKAD_PATTERN = /\b\d{6}-\d{2}-\d{4}\b/g;
 const PASSPORT_PATTERN = /\b(?:Passport(?:\s*(?:No\.?|Number|#))?\s*:?\s*)([A-Z]{1,2}\d{7,8})\b/gi;
 const GENERIC_MY_PASSPORT_PATTERN = /\b[AHK]\d{7,8}\b/g;
@@ -10,7 +14,7 @@ const CARD_PATTERN = /\b(?:\d{4}[-\s]?){3}\d{4}\b/g;
 const SSM_REG_PATTERN = /\b(?:\d{6}-[A-Z]|20\d{10})\b/g;
 const ADDRESS_PATTERN = /\b(?:Unit|No\.?|Lot|Suite|Apt|Apartment|Block|Blk)\s+[A-Za-z0-9\-\/]+,\s*(?:[A-Z][A-Za-z0-9\s\-]{2,40},\s*){1,3}(?:Kuala Lumpur|Selangor|Penang|Johor Bahru|Putrajaya|Cyberjaya|Petaling Jaya|Subang Jaya|Shah Alam|Singapore|Malaysia|\d{5})\b/gi;
 
-export function redactPII(input: string): RedactionResult {
+export function redactPII(input: string, options?: RedactionOptions): RedactionResult {
   const breakdown: RedactionSummary = {
     mykad: 0,
     passport: 0,
@@ -23,6 +27,22 @@ export function redactPII(input: string): RedactionResult {
   };
 
   let text = input;
+
+  if (options?.customTerms && options.customTerms.length > 0) {
+    const sortedTerms = [...options.customTerms]
+      .map((t) => t.trim())
+      .filter((t) => t.length > 1)
+      .sort((a, b) => b.length - a.length);
+
+    sortedTerms.forEach((term, idx) => {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const termRegex = new RegExp(`\\b${escaped}\\b`, 'gi');
+      text = text.replace(termRegex, () => {
+        breakdown.mykad += 1; // count towards user-listed names/terms
+        return `[NAME_${idx + 1}]`;
+      });
+    });
+  }
 
   text = text.replace(MYKAD_PATTERN, () => {
     breakdown.mykad += 1;

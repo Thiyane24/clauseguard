@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "id": "case_01",
+      "raw": "My Name is John Tan, MyKad 850101-14-5522, email john.tan@gmail.com, phone +6012-3456789, bank Maybank 123456789012, address Unit 12-A, Jalan Ampang, 50450 Kuala Lumpur.",
+      "expectedMasked": "My Name is [NAME_1], MyKad [REDACTED_MYKAD_IC], email [REDACTED_EMAIL], phone [REDACTED_PHONE], bank Maybank [REDACTED_BANK_ACCT], address [REDACTED_ADDRESS]."
+    },
+    {
+      "id": "case_02",
+      "raw": "Tenant Alice Wong IC 900202-08-1234, landlord Robert Lim Passport A1234567.",
+      "expectedMasked": "Tenant [NAME_1] IC [REDACTED_MYKAD_IC], landlord [NAME_2] Passport [REDACTED_PASSPORT]."
+    }
+  ]
+}

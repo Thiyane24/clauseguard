@@ -1,319 +1,220 @@
-# ClauseGuard
+ClauseGuard 
 
-**Zero-Leakage Hybrid AI Contract Intelligence** built for `#BuildHybridAI 2026`.
+Privacy-First, Multilingual Contract Protection & Voice Legal Assistant for Malaysia
 
-ClauseGuard helps freelancers, tenants, founders, and SME legal/procurement teams audit high-stakes contracts (tenancy agreements, software NDAs, employment letters, and vendor SOWs) without exposing personally identifiable information (PII) to external cloud servers. Sensitive identifiers are deterministically masked **in the browser before any AI inference**, routine clauses run **on-device via Chrome Built-in AI (Gemini Nano / `PREFER_ON_DEVICE`)** at `$0.00` marginal cost, and **Cloud Gemini Flash** handles complex multi-condition clauses, counter-clause redlines, and physical contract photo OCR on redacted text only.
+Built for the ATOX × TAMAPUSC Malaysia AI Hackathon 2026 (Asia Pacific University, Kuala Lumpur) — Inclusive Services & Language Accessibility Track
 
----
+Live Prototype: https://clauseguard-l5dq.onrender.com
+Live demo: https://youtu.be/wtsb92pcicE
 
-## Table of Contents
+The Story Behind ClauseGuard
 
-1. [Live Demo & Video Walkthrough](#live-demo--video-walkthrough)
-2. [The Problem](#the-problem)
-3. [The Solution](#the-solution)
-4. [Key Features](#key-features)
-5. [System Architecture](#system-architecture)
-6. [Repository Structure](#repository-structure)
-7. [Data Model & Security](#data-model--security)
-8. [API Reference](#api-reference)
-9. [Getting Started](#getting-started)
-10. [Testing & Verification](#testing--verification)
-11. [Deployment Guide (Render & Firebase)](#deployment-guide-render--firebase)
-12. [Future Enhancements](#future-enhancements)
+Moving to a new country, starting a new job, or signing your first lease shouldn't require a law degree—or force you to surrender your personal privacy.
 
----
+Every day in Malaysia, international students, international workers, people who cannot read, and visually impaired individuals are handed dense, multi-page tenancy agreements, employment contracts, and service terms they must sign before securing housing, work, or essential services.
 
-## Live Demo & Video Walkthrough
+Too often, they face an impossible choice:
 
-- **Demo Video (2-Minute Walkthrough):** [https://youtu.be/ME4XC5E5vb8](https://youtu.be/ME4XC5E5vb8)
-- **Live Web Application:** [https://clauseguard-l5dq.onrender.com](https://clauseguard-l5dq.onrender.com)
-- **Authentication:** Sign in with **Google**, **Email & Password**, or click **Continue as Guest Reviewer (Anonymous Session)** for instant one-click access.
-- **30-Second Judge Verification Flow:**
-=======
-- **Production Web App:** [https://clauseguard-l5dq.onrender.com](https://clauseguard-l5dq.onrender.com)
-- **2-Minute Video Demo (`#BuildHybridAI 2026`):** [https://youtu.be/ME4XC5E5vb8](https://youtu.be/ME4XC5E5vb8)
-- **Authentication:** Sign in with **Google**, **Email & Password**, or click **Continue as Guest Reviewer (Anonymous Session)** for instant one-click access.
-- **30-Second Verification Flow:**
-  1. Click **Load Sample Tenancy** (or upload a contract PDF/TXT) and select a governing jurisdiction (`Malaysia`, `Singapore`, `United Kingdom`, `United States`, or `General`).
-  2. Toggle between **Raw Input** and **Redacted Preview (Safe Payload)** to verify local masking of MyKad ICs, bank accounts, phone numbers, emails, and addresses before any network call.
-  3. Click **Run Hybrid Audit** to inspect `ON_DEVICE` vs. `IN_CLOUD` inference provenance pills, per-clause latency, and `$0.00` local compute savings.
-  4. Click **Draft Counter-Clause (Cloud)** on any `HIGH` or `MEDIUM` risk clause to generate a balanced, jurisdiction-grounded redline diff, then click **Save Redacted Audit** or **Export Report**.
+Sign blind—risking unfair deposit forfeitures, unlawful lockouts, or exploitative clauses buried in dense English legalese they cannot read or verify under Malaysian law.
 
----
+Ask for help or paste into public AI tools—exposing their most sensitive personal records (MyKad/passport numbers, +60 phone numbers, bank accounts, and home addresses) onto external cloud servers where data can be logged, stored, or leaked.
 
-## The Problem
+ClauseGuard closes that gap. It acts as a private, multilingual legal companion that reads contracts aloud, explains risky clauses in plain language, and grounds every warning in verified Malaysian statutes—while keeping 100% of personal data locked strictly inside the user's browser session.
 
-1. **PII & Confidentiality Leakage:** Standard AI contract tools upload raw PDFs or pasted agreements directly to third-party cloud APIs—exposing Malaysian MyKad numbers (`XXXXXX-XX-XXXX`), passport numbers, bank account numbers, phone numbers, email addresses, SSM company registration IDs, and residential addresses.
-2. **Prohibitive Cloud Inference Costs & Latency:** Sending every single clause of a 30-page agreement to large cloud LLMs drives up token costs and latency, even when routine boilerplate clauses can be evaluated locally in milliseconds.
-3. **Connectivity & Offline Friction:** Tenants, freelancers, and legal reviewers frequently inspect agreements on the go or in restricted networks where uninterrupted cloud connectivity is unreliable.
-4. **Actionability Gap:** Traditional contract analyzers flag risks without providing balanced, jurisdiction-aware counter-clauses users can immediately copy into negotiations.
+The Problem
 
----
+Legal & Language Barriers: Critical agreements in Malaysia rely on dense legal terminology. Non-native speakers and people with low literacy struggle to recognize unenforceable or exploitative clauses under Malaysian law.
 
-## The Solution
+Exclusion of Visually Impaired & Non-Reading Signers: Standard PDFs and scanned contracts offer no accessible, plain-language audio walkthroughs in local languages.
 
-ClauseGuard implements a **Split-Compute Hybrid AI** pipeline governed by a **Zero-Leakage Privacy Invariant**:
+Cloud Privacy Exposure: Everyday signers fear—rightly—that uploading identity documents, tenancy agreements, or offer letters to third-party servers risks permanent personal data leaks.
 
-1. **Client-Side PII Shield First:** Before any clause touches local or cloud AI, deterministic regex redactors strip MyKad ICs, passports, credit/debit cards, bank account numbers, phone numbers, emails, SSM/registration IDs, and street addresses in the browser—and re-verify scrubbing server-side as defense-in-depth.
-2. **Complexity-Aware On-Device Routing (`PREFER_ON_DEVICE`):** Clause risk classification, plain-English summaries, and red-flag extraction run via Firebase AI Logic (`InferenceMode.PREFER_ON_DEVICE`) and Chrome Built-in AI (`window.LanguageModel` / Gemini Nano) with strict JSON schema output and a 12-second timeout guard—executing routine clauses locally at **$0.00 marginal API cost** while working even offline.
-3. **Graceful Cloud Escalation:** Dense multi-condition clauses, browsers without Gemini Nano, redline counter-clause drafting, and physical contract photo scans escalate seamlessly over authenticated routes to Cloud Gemini Flash using **redacted payloads only**.
-4. **Negotiation-Ready Output:** Users receive side-by-side **Original Clause (Redacted)** vs. **Recommended Fair Clause** redlines tailored to local statutory protections (such as Section 75 and Section 29 of the Malaysian Contracts Act 1950), plus downloadable Markdown reports and SVG/printable audit exhibits.
+AI Legal Hallucinations: Generic LLMs frequently invent non-existent statutory sections or misapply foreign laws to Malaysian contracts.
 
----
+The Solution
 
-## Key Features
+ClauseGuard combines zero-server PII redaction, verified Malaysian statutory grounding, and 4-language neural voice read-aloud into a single browser-first workflow:
 
-- **Document Workbench & Dual Preview:** Paste contract text, load the built-in Malaysian Tenancy fixture, extract PDF text locally in-browser via `pdfjs-dist`, or toggle between **Raw Input** and **Redacted Preview** with a live per-category PII breakdown (`MyKad`, `Passport`, `Phone`, `Email`, `Bank Acct`, `Card`, `Reg ID`, `Address`).
-- **Physical Contract Photo Scanner:** Capture or upload PNG/JPEG/WebP photos of printed contract pages (`PhotoScannerModal`) for structured clause transcription with immediate PII masking.
-- **Live Telemetry Header:** Real-time visibility into Gemini Nano status (`Available`, `Downloadable` with progress trigger via `LanguageModel.create()`, `Unavailable`, `Unsupported`), **Online/Offline** network status, **On-Device vs. Cloud** inference split, PII entities masked, and compute cost breakdown.
-- **Clause Risk Cards & Counter-Clause Redlining:** Severity badges (`HIGH`, `MEDIUM`, `LOW`), explicit provenance pills (`ON_DEVICE` vs. `IN_CLOUD`), latency tracking, red-flag bullets, and one-click **Draft Counter-Clause (Cloud)** generation with one-click copy.
-- **Corporate Auth & Cloud Persistence:** Responsive `AuthGate` supporting **Google Sign-In** (with automatic mobile/Safari redirect fallback), **Email & Password**, and **Guest Reviewer** sessions, persisting strictly redacted audits in **Firebase Firestore**.
-- **Audit Export:** Export structured Markdown legal review reports and printable/SVG risk summary exhibits (`ExportModal`).
+1. 100% Client-Side Privacy Shield (Zero Server PII Storage)
 
----
+Multi-Format Local Ingestion: Supports Text, PDF, DOCX, and Contract Image (OCR) parsing directly inside the browser.
 
-## System Architecture
+Deterministic Scrubbing (src/lib/piiRedactor.ts): Automatically detects and masks Malaysian MyKad/NRIC numbers (both hyphenated YYMMDD-PB-#### and unhyphenated YYMMDDPB#### with date validation), passport numbers, +60 phone numbers, email addresses, bank account numbers, Malaysian street addresses, and registration IDs into placeholders ([REDACTED_MYKAD_IC], [REDACTED_PHONE], [REDACTED_BANK_ACCT], [REDACTED_ADDRESS]) before any cloud request is made.
 
-### Split-Compute Flow
+Session-Only Custom Name Masking: Users can specify custom names or employer/landlord entities (Words to mask, e.g., John Tan, ABC Sdn Bhd) stored exclusively in ephemeral browser session memory—never in localStorage or backend databases—replacing whole-word matches with [NAME_1], [NAME_2].
 
-```text
-+-----------------------------------------------------------------------------------+
-|                        Browser Client (React 19 + Vite 8 + TS)                    |
-|                                                                                   |
-|  [PDF via pdfjs-dist] / [Paste Text] / [Photo Upload]                             |
-|           |                                                                       |
-|           v                                                                       |
-|  [Deterministic PII Redactor (src/lib/piiRedactor.ts)]                            |
-|     Masks MyKad, Passport, Bank Acct, Card, Phone, Email, Reg ID, Address         |
-|           |                                                                       |
-|           v                                                                       |
-|  [Clause Splitter (src/lib/clauseSplitter.ts)] -> Numbered Clause Cards           |
-|           |                                                                       |
-|           +---> [Complexity-Aware Hybrid Router (src/lib/hybridAi.ts)]            |
-|           |        |-- Chrome Built-in Gemini Nano (window.LanguageModel)         |
-|           |        |   -> ON_DEVICE provenance, $0.00 cost, offline-ready         |
-|           |        |-- Firebase AI Logic (InferenceMode.PREFER_ON_DEVICE)         |
-|           |        |-- Fallback: /api/v1/audit-clause (Cloud Gemini Flash)        |
-|           |                                                                       |
-|           +---> [Saved Audits & Profiles (Firestore SDK + Security Rules)]        |
-+-----------------------------------------------------------------------------------+
-                                     |
-             HTTPS + Firebase ID Token + App Check Header
-                    (Redacted text / base64 image only)
-                                     v
-+-----------------------------------------------------------------------------------+
-|          Backend API (Node.js Express server.ts / Python FastAPI)                 |
-|                                                                                   |
-|  - Firebase ID Token verification + Firebase App Check validation                 |
-|  - Host-matched CORS + COOP popup-safe security headers                           |
-|  - Defense-in-depth server PII scrubbing (scrubPiiServer / redactor.py)           |
-|                                                                                   |
-|  Routes:                                                                          |
-|   * GET  /health                          -> Service health & runtime telemetry   |
-|   * POST /api/v1/audit-clause             -> Gemini cloud clause audit fallback   |
-|   * POST /api/v1/counter-clause           -> Balanced counter-clause drafting     |
-|   * POST /api/v1/analyze-contract-image   -> Photo OCR + PII redaction            |
-+-----------------------------------------------------------------------------------+
-```
+Raw vs. Redacted Inspector: Users can toggle between Raw Input and Redacted Preview at any time to verify exact scrubbing before cloud escalation.
 
-### Technology Stack
+2. Hybrid Edge-First AI & Verified Malaysian Statutory Grounding
 
-| Layer | Technology |
-| :--- | :--- |
-| **Frontend UI** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, Motion |
-| **On-Device & Hybrid AI** | Chrome Built-in AI (`window.LanguageModel` / Gemini Nano), Firebase AI Logic (`firebase/ai`, `InferenceMode.PREFER_ON_DEVICE`) |
-| **Client Document Parsing** | `pdfjs-dist` (local browser-only PDF text extraction without server upload) |
-| **Primary Full-Stack Server** | Node.js + Express (`server.ts`) + `@google/genai` (`gemini-3.5-flash` / `gemini-2.5-flash-lite` rolling fallback) |
-| **Parallel Python Microservice** | Python 3.12, FastAPI, Pydantic v2, `firebase-admin`, `google-genai`, `pytest` (`backend/`) |
-| **Auth, Security & Persistence** | Firebase Authentication (Google, Email/Password, Anonymous), Firebase App Check, Cloud Firestore |
+On-Device Routine Audits (LOCAL_NANO): Leverages Chrome's Built-in AI (window.LanguageModel / Gemini Nano) to audit standard clauses locally on the user's device with zero cloud latency and complete privacy.
 
----
+Privacy-Preserving Cloud Fallback (CLOUD_FALLBACK): Complex high-risk clauses and balanced counter-clause redlines are routed using anonymized text only through a resilient multi-provider pipeline (OmniRoute local gateway / Groq openai/gpt-oss-120b / Gemini fallback), preserving every [REDACTED_*] and [NAME_*] token verbatim.
 
-## Repository Structure
+Strict Malaysian Statutory Allowlist (src/lib/legalSources.ts): Prevents legal hallucinations by linking flagged clauses exclusively to verified Malaysian legislation:
 
-```text
-.
-├── server.ts                         # Express + Vite production/dev server & Gemini API proxy
-├── render.yaml                       # Render single-service deployment blueprint
-├── index.html                        # App HTML entry point & OpenGraph metadata
-├── package.json                      # Scripts (dev, start, build, lint) & Node dependencies
-├── metadata.json                     # App metadata & server-side Gemini capability declaration
-├── firebase-applet-config.json       # Firebase web app & Firestore database configuration
-├── firebase-blueprint.json           # Canonical Firestore entity schemas & collection layout
-├── firestore.rules                   # Owner-scoped Firestore security rules
-├── eslint.config.js                  # Security-rules ESLint configuration
-├── security_spec.md                  # Threat model, invariants, and security verification spec
-├── .env.example                      # Root server environment template (no secrets)
-├── src/
-│   ├── App.tsx                       # Main ClauseGuard workspace & audit orchestration
-│   ├── index.css                     # Executive Legal-Tech Tailwind v4 theme & typography
-│   ├── components/
-│   │   ├── AuthGate.tsx              # Split-screen Sign In / Sign Up / Guest Reviewer gate
-│   │   ├── TopBar.tsx                # Workspace navigation, user account menu, email verification
-│   │   ├── TelemetryHeader.tsx       # Nano availability/download, network status, split & cost meter
-│   │   ├── ContractInputPanel.tsx    # Document workbench, PDF upload, raw vs. redacted preview
-│   │   ├── ClauseCard.tsx            # Risk badge, provenance pill, red flags, counter-clause diff
-│   │   ├── PhotoScannerModal.tsx     # Physical contract image upload & OCR transcription modal
-│   │   ├── ExportModal.tsx           # Markdown report & SVG/printable exhibit exporter
-│   │   ├── SavedAuditsPanel.tsx      # Firestore saved audit history viewer & loader
-│   │   └── ErrorBoundary.tsx         # React fault-isolation boundary
-│   └── lib/
-│       ├── firebase.ts               # Firebase Auth (popup + redirect fallback), App Check & Firestore
-│       ├── firestoreAudits.ts        # Firestore CRUD + local sessionStorage fallback
-│       ├── hybridAi.ts               # Nano availability, timeout-guarded local routing & cloud fallback
-│       ├── piiRedactor.ts            # Deterministic client-side PII masking & breakdown counter
-│       ├── clauseSplitter.ts         # Numbered section parser for legal agreements
-│       ├── pdfExtractor.ts           # Local browser-only PDF text extractor via pdfjs-dist
-│       ├── sampleContract.ts         # Built-in Malaysian tenancy agreement test fixture
-│       └── types.ts                  # Shared TypeScript domain interfaces
-└── backend/                          # Standalone Python 3.12 FastAPI backend service
-    ├── Dockerfile                    # Container image definition for FastAPI service
-    ├── requirements.txt              # FastAPI, Pydantic, firebase-admin, google-genai, pytest
-    ├── .env.example                  # FastAPI environment template
-    ├── app/
-    │   ├── config.py                 # Pydantic Settings configuration
-    │   ├── main.py                   # FastAPI app (/health, /api/v1/counter-clause)
-    │   ├── redactor.py               # Server-side deterministic PII scrubber
-    │   ├── security.py               # Firebase Auth & App Check verification dependency
-    │   ├── gemini_cloud.py           # Structured JSON counter-clause generator via google-genai
-    │   └── schemas.py                # Pydantic v2 request/response models
-    └── tests/
-        ├── test_redactor.py          # Deterministic PII masking unit tests
-        └── test_api.py               # FastAPI security & endpoint integration tests
-```
+Contracts Act 1950 (Act 136):
 
----
+Section 75 — Compensation for breach of contract where penalty is stipulated (protects against excessive deposit forfeiture)
 
-## Data Model & Security
+Section 29 — Agreements in restraint of legal proceedings void (protects access to courts)
 
-### Firestore Collections (`firebase-blueprint.json`)
+Section 24 — What considerations and objects are lawful, and what not (flags unlawful entry & unilateral repair shifting)
 
-- **`/users/{userId}` (`UserProfile`)**: Owner-only profile storing `uid`, `displayName`, optional `email`, `createdAt`, and `updatedAt`.
-- **`/audits/{auditId}` (`ContractAudit`)**: Audit session metadata (`userId`, `title`, `jurisdiction`, clause risk counts, `piiItemsRemoved`, `onDeviceCount`, `inCloudCount`, timestamps).
-- **`/audits/{auditId}/clauses/{clauseId}` (`AuditedClause`)**: Strictly **redacted** clause text (`redactedText`), `riskLevel`, `plainEnglishSummary`, `redFlags`, `inferenceSource`, `legalConcern`, and `suggestedCounterClause`.
+Specific Relief Act 1950 (Act 137):
 
-### Security & Privacy Controls
+Section 7(2) — Recovery of specific immovable property (requires a court order for eviction; prohibits landlord self-help lockouts)
 
-- **Unredacted Text Never Leaves the Browser:** `auditClauseHybrid()` and `requestCounterClause()` both re-run `redactPII()` immediately before serialization, and `server.ts` / `backend/app/main.py` scrub inputs and outputs a second time.
-- **Verified Authentication & Access Control:**
-  - `server.ts` verifies Firebase ID tokens (`aud`, `iss`, `sub`, `exp`, `iat`) and supports Firebase App Check headers (`X-Firebase-AppCheck`).
-  - `firestore.rules` restricts document reads and writes to authenticated users (`request.auth != null`) and owner-scoped user profiles.
-- **Zero Hardcoded Secrets:** `GEMINI_API_KEY` is never committed to source control; it is injected strictly at runtime via environment variables.
+Distress Act 1951 (Act 255):
 
----
+Section 5 — Application for writ of distress (requires a court warrant before seizing tenant property for rent arrears)
 
-## API Reference
+3. Full 4-Language Accessibility & Neural Voice Read-Aloud (en, ms, zh, ta)
 
-All `POST` endpoints accept `Authorization: Bearer <firebase-id-token>` and `X-Firebase-AppCheck` headers.
+Complete Interface Localization: Every label, risk badge, PII counter, plain-language explanation, and counter-clause draft dynamically switches between English, Bahasa Melayu, Mandarin (中文), and Tamil (தமிழ்).
 
-| Method & Path | Purpose | Server |
-| :--- | :--- | :--- |
-| `GET /health` | Service health and runtime mode check | `server.ts` & `backend/app/main.py` |
-| `POST /api/v1/audit-clause` | Cloud fallback for structured clause risk audit when on-device inference is unavailable | `server.ts` |
-| `POST /api/v1/counter-clause` | Generates a balanced, jurisdiction-aware redline counter-clause from redacted text | `server.ts` & `backend/app/main.py` |
-| `POST /api/v1/analyze-contract-image` | Extracts and immediately masks clauses from photographed contract pages (PNG/JPEG/WebP, <5.5MB) | `server.ts` |
+Accessible Audio Read-Aloud: Neural TTS via /api/v1/tts (edge-tts with en-US-AriaNeural, ms-MY-YasminNeural, zh-CN-XiaoxiaoNeural, and ta-IN-PallaviNeural) with in-memory LRU caching and an instant, silent browser window.speechSynthesis fallback so visually impaired and non-reading users can listen to every clause hands-free.
 
----
+Guided Auto-Play Demo & Exportable Reports: Includes an offline-ready Demo Mode, sequential single-language Auto-Play Tour, session-only saved redacted reports, and one-click report export.
 
-## Getting Started
+Target Audience — Who ClauseGuard Helps
 
-### Prerequisites
+International Students: Checking Malaysian off-campus student tenancy agreements before paying deposits or signing binding leases.
 
-- **Node.js 20+** (or Bun) and **npm**
-- **Google Chrome** with Built-in AI flags enabled (`#prompt-api-for-gemini-nano`) for local `ON_DEVICE` Gemini Nano inference (otherwise the app automatically uses Cloud Gemini Flash fallback)
-- **Gemini API Key** configured in `.env` (`GEMINI_API_KEY`)
-- **Python 3.12+** (optional, if running the standalone `backend/` FastAPI service)
+International & Migrant Workers: Understanding employment offer letters, notice periods, and housing terms without relying solely on an employer's verbal summary.
 
-### 1. Configure Environment Variables
+Visually Impaired Individuals: Navigating contract risks independently through structured audio read-aloud rather than inaccessible visual PDFs.
 
-Copy `.env.example` to `.env` and fill in your `GEMINI_API_KEY`:
+People Who Cannot Read / Low-Literacy Signers: Hearing clear, jargon-free explanations in Bahasa Melayu, Mandarin, Tamil, or English before committing to an agreement.
 
-```env
-GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
-PORT=3000
-NODE_ENV="development"
-ENV="development"
-GEMINI_CLOUD_MODEL="gemini-3.5-flash"
-FIREBASE_PROJECT_ID="project2-8e03b"
-FIRESTORE_DATABASE_ID="(default)"
-CORS_ORIGINS="http://localhost:3000,http://localhost:5173"
-```
+Privacy-Conscious Everyday Signers: Anyone who wants AI contract assistance without exposing their MyKad, passport, or bank account details to external servers.
 
-### 2. Install & Run Full-Stack App (Port 3000)
+Tech Stack
 
-```bash
-npm install --legacy-peer-deps
-npm run dev
-```
+Frontend: React 19, TypeScript, Vite, Tailwind CSS, Lucide Icons, Chrome Built-in AI (window.LanguageModel)
 
-Open `http://localhost:3000` in your browser.
+Client-Side Document & OCR Parsing (On-Demand): pdfjs-dist, mammoth, tesseract.js
 
-### 3. Production Build & Start
+Backend: Python FastAPI (uvicorn), OpenAI-compatible routing (OmniRoute / Groq / Gemini), edge-tts
 
-```bash
-npm run build
-npm run start
-```
+Evaluation & Pitch Assets: Automated PII & statutory benchmark harness (eval/), motion graphics walkthrough (demo-video/)
 
-### 4. Standalone Python FastAPI Backend (Optional)
+Quick Start (Local Setup)
 
-```bash
-cd backend
+Prerequisites
+
+Node.js 20+
+
+Python 3.11+
+
+(Optional) Chrome 131+ with Built-in AI (Prompt API for Gemini Nano) enabled for local on-device inference
+
+1. Clone & Install Frontend Dependencies
+
+git clone <your-repo-url>
+cd clauseguard
+npm install
+
+
+2. Configure Environment Variables
+
+Create a .env file in the project root:
+
+# Local OmniRoute Gateway (optional)
+OMNIROUTE_BASE_URL=http://localhost:20128/v1
+OMNIROUTE_API_KEY=omniroute-local
+OMNIROUTE_MODEL=auto
+
+# Cloud Inference (Groq)
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+
+# Optional Gemini Cloud Fallback
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_CLOUD_MODEL=gemini-3.5-flash
+
+CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+
+
+3. Start the Backend (FastAPI — TTS & Cloud Fallback)
+
 python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
 
----
+pip install -r backend/requirements.txt
+uvicorn backend.app.main:app --reload --port 8000
 
-## Testing & Verification
 
-- **TypeScript Type Check:**
-  ```bash
-  npm run lint
-  ```
-- **Production Bundle Build:**
-  ```bash
-  npm run build
-  ```
-- **Firestore Security Rules Lint:**
-  ```bash
-  npx eslint firestore.rules
-  ```
-- **Python Backend Unit & API Tests:**
-  ```bash
-  cd backend
-  pytest
-  ```
+4. Start the Frontend
 
----
+In a second terminal:
 
-## Deployment Guide (Render & Firebase)
+npm run dev
 
-### 1. Render Web Service (`render.yaml`)
 
-- **Build Command:** `npm install --legacy-peer-deps && npm run build`
-- **Start Command:** `npm run start`
-- **Required Environment Variables:**
-  - `GEMINI_API_KEY`
-  - `GEMINI_CLOUD_MODEL` = `gemini-3.5-flash`
-  - `FIREBASE_PROJECT_ID` = `project2-8e03b`
-  - `FIRESTORE_DATABASE_ID` = `(default)`
-  - `NODE_ENV` = `production`
+Open http://localhost:3000 in your browser. (Tip: Toggle Demo Mode or Auto-Play Demo in the top header at any time for an instant offline walkthrough with pre-audited Malaysian tenancy clauses.)
 
-### 2. Firebase Console Configuration (`project2-8e03b`)
+Running Verification & Benchmarks
 
-1. Open **Authentication → Sign-in method** and ensure **Google**, **Email/Password**, and **Anonymous** providers are enabled.
-2. Add your Render domain (`clauseguard-l5dq.onrender.com`) under **Authentication → Settings → Authorized domains**.
-3. Publish `firestore.rules` under **Firestore Database → Rules** on the `(default)` database.
+ClauseGuard includes an automated evaluation suite (eval/) testing Malaysian PII detection recall, lookalike false-positive resistance, and statutory allowlist accuracy:
 
----
+# Run deterministic PII redaction & statutory allowlist benchmark (no API keys required)
+npm run eval -- --skip-ai
 
-## Future Enhancements
+# Build production bundle and verify TypeScript types
+npm run build
 
-1. **DOCX Tracked-Changes Redline Export:** Export accepted counter-clauses directly into `.docx` files with Word-compatible `<w:ins>` / `<w:del>` tracked revisions so legal counterparties can review changes natively.
-2. **Offline Encrypted Queue & Sync:** Persist in-progress offline Gemini Nano audits in encrypted browser storage (`IndexedDB` + WebCrypto) and automatically sync redacted summaries to Firestore once connectivity returns.
-3. **Custom Corporate Playbooks & Risk Rubrics:** Allow procurement and legal teams to define organization-specific red-flag policies (e.g., maximum liability caps, governing law requirements, notice periods) applied during on-device and cloud audits.
-4. **Cross-Clause Consistency & Multi-Language Support:** Detect contradictions across separate sections (e.g., Term vs. Termination Notice) and add native bilingual **Bahasa Melayu / English** clause normalization for Malaysian tenancy and statutory contracts.
-5. **Client-Side NER Enhancement:** Supplement deterministic regex PII masking with a lightweight local WebAssembly/ONNX Named-Entity Recognition (NER) pass to mask free-form personal names and bespoke entity references before cloud escalation.
+
+Project Structure
+
+clauseguard/
+├── src/
+│   ├── App.tsx                 # Main multilingual workbench, Demo Mode, Auto-Play & audio player
+│   └── lib/
+│       ├── piiRedactor.ts      # Client-side Malaysian PII scrubber & session custom name masker
+│       └── legalSources.ts     # Verified Malaysian statutory allowlist & official source links
+├── backend/
+│   └── app/
+│       ├── main.py             # FastAPI routes (/api/v1/audit-clause, /api/v1/draft-counter, /api/v1/tts)
+│       ├── config.py           # Pydantic settings for OmniRoute, Groq, and Gemini
+│       └── services/           # LLM routing, statutory validation & edge-tts streaming
+├── eval/
+│   ├── pii_cases.json          # Malaysian MyKad, phone, bank, address & lookalike test cases
+│   └── clauses.json            # Malaysian tenancy & employment statutory test clauses
+└── docs/
+    ├── disclosure.md           # Prior work & hackathon development disclosure
+    └── testing.md              # Benchmark metrics & APU user testing observations
+
+
+Hackathon Disclosure: What Was Built vs. Prior Work
+
+In accordance with the ATOX × TAMAPUSC Malaysia AI Hackathon 2026 responsible collaboration and transparency guidelines, below is a clear breakdown of what existed prior to the event versus what was built during the hackathon (5–6 December 2026):
+
+Built Specifically for This Hackathon (5–6 December 2026)
+
+ClauseGuard Application & Privacy-First Contract Engine: Designed and built the end-to-end ClauseGuard web application, including the client-side Malaysian PII redaction engine (MyKad, +60 phones, Malaysian bank accounts, passport numbers, addresses, and custom session-only entity masking).
+
+Malaysian Statutory Grounding & Counter-Clause Redlining: Implemented the Malaysian statutory allowlist validator (Contracts Act 1950 ss. 24, 29, 75; Specific Relief Act 1950 s. 7(2); Distress Act 1951 s. 5), hybrid Chrome Built-in AI (Gemini Nano) + cloud fallback routing, and balanced counter-clause generation.
+
+Full 4-Language UI Localization (EN, BM, 中文, தமிழ்): Built complete frontend i18n dictionaries, localized demo tenancy datasets, and single-language sequential Auto-Play Guided Demo Mode.
+
+Multi-Format Client-Side Ingestion & Export: Integrated on-demand local PDF/DOCX/Image OCR extraction, session-only saved redacted reports, and report export.
+
+Pitch Materials & Demo Video: Created the submission pitch deck, README.md, and 100-second narrated product walkthrough video.
+
+Pre-Existing Work, Open-Source Libraries & External Tools Used
+
+Pre-Existing Prototype Baseline & Voice Reference: Initial ClauseGuard repository scaffolding (494a120, Nov 27, 2026; pre-event baseline 63eac86) existed prior to the event, and we referenced our own prior prototype (MY-FloodGuard) for the 4-language edge-tts neural voice mapping pattern (en, ms, zh, ta), adapted and extended here with LRU caching and silent browser speechSynthesis fallback for contract clause read-aloud.
+
+Open-Source Frameworks & Libraries: React, Vite, Tailwind CSS, FastAPI, edge-tts, pdfjs-dist, mammoth, tesseract.js, and Lucide icons.
+
+AI Models & Developer Tools: Chrome Built-in AI (Gemini Nano), cloud LLM inference via OmniRoute/Groq for anonymized counter-clause drafting, and AI coding assistants (Kiro / Claude Code) used during development and debugging.
+
+Statutory References: Publicly available Malaysian legislation sourced from official Malaysian legal portals (Contracts Act 1950, Specific Relief Act 1950, Distress Act 1951).
+
+Disclaimer
+
+ClauseGuard provides educational statutory information and draft counter-clauses grounded in Malaysian legislation to help users understand everyday agreements. It does not constitute formal legal representation or replace advice from a licensed Advocate and Solicitor in Malaysia.

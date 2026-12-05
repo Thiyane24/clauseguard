@@ -38,6 +38,10 @@ def test_singleton_client_and_fast_503_failover(monkeypatch):
 
     monkeypatch.setattr(settings, "gemini_api_key", "test-key-123")
     monkeypatch.setattr(settings, "gemini_cloud_model", "gemini-3.5-flash")
+    monkeypatch.setattr(settings, "omniroute_base_url", "")
+    monkeypatch.delenv("OMNIROUTE_BASE_URL", raising=False)
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setattr(gemini_cloud, "_client", None)
     monkeypatch.setattr(gemini_cloud, "_client_api_key", None)
     monkeypatch.setattr(gemini_cloud.genai, "Client", FakeClient)
@@ -84,6 +88,10 @@ def test_429_sleeps_at_most_once_150ms(monkeypatch):
 
     monkeypatch.setattr(settings, "gemini_api_key", "test-key-456")
     monkeypatch.setattr(settings, "gemini_cloud_model", "gemini-3.5-flash")
+    monkeypatch.setattr(settings, "omniroute_base_url", "")
+    monkeypatch.delenv("OMNIROUTE_BASE_URL", raising=False)
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setattr(gemini_cloud, "_client", None)
     monkeypatch.setattr(gemini_cloud, "_client_api_key", None)
     monkeypatch.setattr(gemini_cloud.genai, "Client", FakeClient)

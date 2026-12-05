@@ -25,6 +25,7 @@ export interface RedactionSummary {
   card: number;
   regId: number;
   address: number;
+  names: number;
 }
 
 export interface RedactionResult {
@@ -53,6 +54,8 @@ export interface CounterClauseResult {
   inference_source: 'CLOUD_GEMINI';
 }
 
+export type ExplanationLanguage = 'en' | 'ms' | 'zh' | 'ta';
+
 export interface ClauseAuditItem extends ParsedClause {
   status: 'pending' | 'analyzing' | 'completed' | 'error';
   clauseTitle: string;
@@ -61,6 +64,7 @@ export interface ClauseAuditItem extends ParsedClause {
   redFlags: string[];
   inferenceSource: AuditInferenceSource;
   latencyMs?: number;
+  sourceIds?: string[];
   errorMessage?: string;
   counterClause?: CounterClauseResult;
   counterClauseLoading?: boolean;

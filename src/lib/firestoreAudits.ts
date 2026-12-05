@@ -271,6 +271,7 @@ export async function loadAuditClauses(auditId: string): Promise<ClauseAuditItem
           card: 0,
           regId: 0,
           address: 0,
+          names: 0,
         },
         status: 'completed',
         clauseTitle: String(data.clauseTitle ?? `Clause ${idx + 1}`),
@@ -279,6 +280,7 @@ export async function loadAuditClauses(auditId: string): Promise<ClauseAuditItem
         redFlags: Array.isArray(data.redFlags) ? data.redFlags.map(String) : [],
         inferenceSource:
           data.inferenceSource === 'ON_DEVICE' ? 'ON_DEVICE' : 'IN_CLOUD',
+        sourceIds: Array.isArray(data.sourceIds) ? data.sourceIds.map(String) : [],
         counterClause: hasCounter
           ? {
               clause_id: String(data.id ?? `clause-${idx + 1}`),

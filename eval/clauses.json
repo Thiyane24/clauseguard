@@ -2,13 +2,78 @@
   "clauses": [
     {
       "id": "clause_01",
-      "text": "The Tenant shall pay a security deposit equal to 2 months rent and utility deposit of 1 month rent upon execution.",
+      "text": "The Tenant shall pay a refundable security deposit equal to 2 months rent (RM 3,000) and utility deposit of 0.5 month rent (RM 750) upon execution.",
       "expectedRisk": "LOW"
     },
     {
       "id": "clause_02",
-      "text": "The Landlord reserves the absolute right to terminate this tenancy at any time without notice and forfeit all deposits.",
+      "text": "The Landlord reserves the absolute right to terminate this tenancy at any time without notice and forfeit all deposits regardless of actual loss.",
       "expectedRisk": "HIGH"
+    },
+    {
+      "id": "clause_03",
+      "text": "If rent remains unpaid for 7 days, the Landlord may immediately change the door locks, disconnect water and electricity, and seize the Tenant's personal belongings without a court order.",
+      "expectedRisk": "HIGH"
+    },
+    {
+      "id": "clause_04",
+      "text": "The Tenant hereby waives all rights to bring any legal action, claim, or tribunal proceeding against the Landlord in any court in Malaysia.",
+      "expectedRisk": "HIGH"
+    },
+    {
+      "id": "clause_05",
+      "text": "Early termination by the Tenant shall incur liquidated damages equal to 12 months full rental plus an additional penalty of RM 10,000.",
+      "expectedRisk": "HIGH"
+    },
+    {
+      "id": "clause_06",
+      "text": "The Employee agrees to surrender their original passport to the Employer for safekeeping throughout the 24-month employment term.",
+      "expectedRisk": "HIGH"
+    },
+    {
+      "id": "clause_07",
+      "text": "The Landlord may enter the demised premises at any hour without prior notice to inspect or show the property to prospective buyers.",
+      "expectedRisk": "MEDIUM"
+    },
+    {
+      "id": "clause_08",
+      "text": "All structural repairs, roof leaks, and main plumbing defects shall be borne solely by the Tenant at the Tenant's own expense.",
+      "expectedRisk": "MEDIUM"
+    },
+    {
+      "id": "clause_09",
+      "text": "The Landlord may unilaterally increase the monthly rent by up to 25% upon 14 days written notice during the fixed term.",
+      "expectedRisk": "MEDIUM"
+    },
+    {
+      "id": "clause_10",
+      "text": "Security deposit refund shall be processed within 90 days after handover, subject to deductions determined solely by the Landlord without receipts.",
+      "expectedRisk": "MEDIUM"
+    },
+    {
+      "id": "clause_11",
+      "text": "Either party may terminate this Agreement after the first 12 months by giving 2 months prior written notice or paying 2 months rent in lieu.",
+      "expectedRisk": "MEDIUM"
+    },
+    {
+      "id": "clause_12",
+      "text": "The Landlord shall maintain the main structure, roof, and external walls in good and tenantable repair throughout the term, fair wear and tear excepted.",
+      "expectedRisk": "LOW"
+    },
+    {
+      "id": "clause_13",
+      "text": "Stamp duty and registration fees for this Tenancy Agreement shall be borne by the Tenant in accordance with the Stamp Act 1949.",
+      "expectedRisk": "LOW"
+    },
+    {
+      "id": "clause_14",
+      "text": "The Tenant shall pay all electricity, water, and internet charges consumed on the premises during the tenancy period.",
+      "expectedRisk": "LOW"
+    },
+    {
+      "id": "clause_15",
+      "text": "Upon expiry of the tenancy and peaceful delivery of vacant possession, the Landlord shall refund the security deposit within 30 days after deducting verified utility arrears.",
+      "expectedRisk": "LOW"
     }
   ]
 }

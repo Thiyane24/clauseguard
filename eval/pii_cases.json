@@ -1,14 +1,191 @@
 {
   "cases": [
     {
-      "id": "case_01",
-      "raw": "My Name is John Tan, MyKad 850101-14-5522, email john.tan@gmail.com, phone +6012-3456789, bank Maybank 123456789012, address Unit 12-A, Jalan Ampang, 50450 Kuala Lumpur.",
-      "expectedMasked": "My Name is [NAME_1], MyKad [REDACTED_MYKAD_IC], email [REDACTED_EMAIL], phone [REDACTED_PHONE], bank Maybank [REDACTED_BANK_ACCT], address [REDACTED_ADDRESS]."
+      "id": "pii_01",
+      "category": "mykad_hyphen",
+      "raw": "Tenant MyKad number is 850101-14-5522.",
+      "expectedMasked": "Tenant MyKad number is [REDACTED_MYKAD_IC]."
     },
     {
-      "id": "case_02",
-      "raw": "Tenant Alice Wong IC 900202-08-1234, landlord Robert Lim Passport A1234567.",
-      "expectedMasked": "Tenant [NAME_1] IC [REDACTED_MYKAD_IC], landlord [NAME_2] Passport [REDACTED_PASSPORT]."
+      "id": "pii_02",
+      "category": "mykad_no_hyphen",
+      "raw": "IC No: 920815086123 registered under the tenancy.",
+      "expectedMasked": "IC No: [REDACTED_MYKAD_IC] registered under the tenancy."
+    },
+    {
+      "id": "pii_03",
+      "category": "phone_plus60_hyphen",
+      "raw": "Contact landlord at +6012-3456789 for repairs.",
+      "expectedMasked": "Contact landlord at [REDACTED_PHONE] for repairs."
+    },
+    {
+      "id": "pii_04",
+      "category": "phone_local_01x",
+      "raw": "Emergency mobile: 017-8899001 or 011-12345678.",
+      "expectedMasked": "Emergency mobile: [REDACTED_PHONE] or [REDACTED_PHONE]."
+    },
+    {
+      "id": "pii_05",
+      "category": "email_standard",
+      "raw": "Send written notice to ahmad.razak@example.my within 14 days.",
+      "expectedMasked": "Send written notice to [REDACTED_EMAIL] within 14 days."
+    },
+    {
+      "id": "pii_06",
+      "category": "bank_account",
+      "raw": "Transfer monthly rent to Maybank account 123456789012.",
+      "expectedMasked": "Transfer monthly rent to Maybank account [REDACTED_BANK_ACCT]."
+    },
+    {
+      "id": "pii_07",
+      "category": "passport_my",
+      "raw": "International student Passport No. A12345678.",
+      "expectedMasked": "International student Passport No. [REDACTED_PASSPORT]."
+    },
+    {
+      "id": "pii_08",
+      "category": "address_kl",
+      "raw": "Premises located at Unit 12-A, Jalan Ampang, 50450 Kuala Lumpur.",
+      "expectedMasked": "Premises located at [REDACTED_ADDRESS]."
+    },
+    {
+      "id": "pii_09",
+      "category": "custom_name_single",
+      "raw": "The Tenant John Tan shall maintain the premises.",
+      "customTerms": ["John Tan"],
+      "expectedMasked": "The Tenant [NAME_1] shall maintain the premises."
+    },
+    {
+      "id": "pii_10",
+      "category": "custom_name_multiple",
+      "raw": "Between Landlord Robert Lim and Tenant Alice Wong.",
+      "customTerms": ["Robert Lim", "Alice Wong"],
+      "expectedMasked": "Between Landlord [NAME_1] and Tenant [NAME_2]."
+    },
+    {
+      "id": "pii_11",
+      "category": "custom_name_case_insensitive",
+      "raw": "Signed by NURUL AISYAH and countersigned by nurul aisyah.",
+      "customTerms": ["Nurul Aisyah"],
+      "expectedMasked": "Signed by [NAME_1] and countersigned by [NAME_1]."
+    },
+    {
+      "id": "pii_12",
+      "category": "custom_name_whole_word_safety",
+      "raw": "Tenant Tan must pay tax before tan leather sofa inspection.",
+      "customTerms": ["Tan"],
+      "expectedMasked": "Tenant [NAME_1] must pay tax before [NAME_1] leather sofa inspection."
+    },
+    {
+      "id": "pii_13",
+      "category": "custom_name_no_partial_substring",
+      "raw": "Landlord Lim is not liable for limitation of statutory rights.",
+      "customTerms": ["Lim"],
+      "expectedMasked": "Landlord [NAME_1] is not liable for limitation of statutory rights."
+    },
+    {
+      "id": "pii_14",
+      "category": "combined_student_tenancy",
+      "raw": "Student Wei Jie (IC 010512-10-4431, phone +6019-2233445, email weijie@student.edu.my) rents Room 4.",
+      "customTerms": ["Wei Jie"],
+      "expectedMasked": "Student [NAME_1] (IC [REDACTED_MYKAD_IC], phone [REDACTED_PHONE], email [REDACTED_EMAIL]) rents Room 4."
+    },
+    {
+      "id": "pii_15",
+      "category": "combined_employment_offer",
+      "raw": "Employee Kavitha Nair, NRIC 951120-07-3312, CIMB 7012345678, email kavitha.n@mail.com.",
+      "customTerms": ["Kavitha Nair"],
+      "expectedMasked": "Employee [NAME_1], NRIC [REDACTED_MYKAD_IC], CIMB [REDACTED_BANK_ACCT], email [REDACTED_EMAIL]."
+    },
+    {
+      "id": "pii_16",
+      "category": "address_selangor",
+      "raw": "Address: No. 45, Jalan SS 15/4, 47500 Subang Jaya, Selangor.",
+      "expectedMasked": "Address: [REDACTED_ADDRESS]."
+    },
+    {
+      "id": "pii_17",
+      "category": "phone_no_hyphen",
+      "raw": "WhatsApp confirmation via 0123456789 before handover.",
+      "expectedMasked": "WhatsApp confirmation via [REDACTED_PHONE] before handover."
+    },
+    {
+      "id": "pii_18",
+      "category": "mykad_2000s_birth",
+      "raw": "Guarantor MyKad 030914-14-7788 agrees to indemnify arrears.",
+      "expectedMasked": "Guarantor MyKad [REDACTED_MYKAD_IC] agrees to indemnify arrears."
+    },
+    {
+      "id": "pii_19",
+      "category": "multiple_emails",
+      "raw": "Copy notices to admin@agency.com.my and tenant01@gmail.com.",
+      "expectedMasked": "Copy notices to [REDACTED_EMAIL] and [REDACTED_EMAIL]."
+    },
+    {
+      "id": "pii_20",
+      "category": "passport_and_phone",
+      "raw": "Foreign worker Passport K9876543, contact +6016-7788990.",
+      "expectedMasked": "Foreign worker Passport [REDACTED_PASSPORT], contact [REDACTED_PHONE]."
+    },
+    {
+      "id": "lookalike_01",
+      "isLookalike": true,
+      "raw": "The tenancy commences on 01/01/2027 and expires on 31/12/2027.",
+      "expectedMasked": "The tenancy commences on 01/01/2027 and expires on 31/12/2027."
+    },
+    {
+      "id": "lookalike_02",
+      "isLookalike": true,
+      "raw": "Monthly rental is RM 1,850.00 payable on or before the 7th day of each month.",
+      "expectedMasked": "Monthly rental is RM 1,850.00 payable on or before the 7th day of each month."
+    },
+    {
+      "id": "lookalike_03",
+      "isLookalike": true,
+      "raw": "Security deposit of RM 3,700.00 and utility deposit of RM 925.00 apply.",
+      "expectedMasked": "Security deposit of RM 3,700.00 and utility deposit of RM 925.00 apply."
+    },
+    {
+      "id": "lookalike_04",
+      "isLookalike": true,
+      "raw": "Governed by Section 75 of the Contracts Act 1950 (Act 136) and Act 137.",
+      "expectedMasked": "Governed by Section 75 of the Contracts Act 1950 (Act 136) and Act 137."
+    },
+    {
+      "id": "lookalike_05",
+      "isLookalike": true,
+      "raw": "Late payment interest shall not exceed 8% per annum calculated daily.",
+      "expectedMasked": "Late payment interest shall not exceed 8% per annum calculated daily."
+    },
+    {
+      "id": "lookalike_06",
+      "isLookalike": true,
+      "raw": "Refer to Schedule 1, Clause 14.2.3 and Appendix 2026-04 for inventory.",
+      "expectedMasked": "Refer to Schedule 1, Clause 14.2.3 and Appendix 2026-04 for inventory."
+    },
+    {
+      "id": "lookalike_07",
+      "isLookalike": true,
+      "raw": "Notice period of 60 days is required prior to renewal for a further 12 months.",
+      "expectedMasked": "Notice period of 60 days is required prior to renewal for a further 12 months."
+    },
+    {
+      "id": "lookalike_08",
+      "isLookalike": true,
+      "raw": "Electricity tariff surcharge above 300 kWh shall be borne by the Tenant.",
+      "expectedMasked": "Electricity tariff surcharge above 300 kWh shall be borne by the Tenant."
+    },
+    {
+      "id": "lookalike_09",
+      "isLookalike": true,
+      "raw": "Stamp duty under Item 49 of the First Schedule is RM 150.00.",
+      "expectedMasked": "Stamp duty under Item 49 of the First Schedule is RM 150.00."
+    },
+    {
+      "id": "lookalike_10",
+      "isLookalike": true,
+      "raw": "Air-conditioning servicing every 6 months at RM 120.00 per unit.",
+      "expectedMasked": "Air-conditioning servicing every 6 months at RM 120.00 per unit."
     }
   ]
 }

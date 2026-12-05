@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Cpu, Download, ShieldCheck, Wallet, Wifi, WifiOff } from 'lucide-react';
+import { Cpu, Download, ShieldCheck, Wallet, Wifi, WifiOff, Zap } from 'lucide-react';
 import type { ClauseAuditItem, NanoAvailability } from '../lib/types';
+import { forceCloudAi, setForceCloudAi } from '../lib/hybridAi';
 
 interface TelemetryHeaderProps {
   nanoAvailability: NanoAvailability;
@@ -20,6 +21,7 @@ export function TelemetryHeader({
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+  const [useCloudFast, setUseCloudFast] = useState<boolean>(forceCloudAi);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -31,6 +33,12 @@ export function TelemetryHeader({
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
+
+  const handleToggleCloudFast = () => {
+    const next = !useCloudFast;
+    setUseCloudFast(next);
+    setForceCloudAi(next);
+  };
 
   const completed = clauses.filter((c) => c.status === 'completed');
   const onDeviceCount = completed.filter((c) => c.inferenceSource === 'ON_DEVICE').length;
@@ -95,23 +103,24 @@ export function TelemetryHeader({
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-slate-500">Connectivity</span>
-          {isOnline ? (
-            <Wifi className="w-4 h-4 text-emerald-800 shrink-0" />
-          ) : (
-            <WifiOff className="w-4 h-4 text-amber-800 shrink-0" />
-          )}
+          <span className="text-xs font-medium text-slate-500">Inference Engine</span>
+          <Zap className="w-4 h-4 text-amber-500 shrink-0" />
         </div>
-        <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-md border whitespace-nowrap ${
-              isOnline
-                ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                : 'text-amber-800 bg-amber-50 border-amber-200'
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-800">
+            {useCloudFast ? 'Cloud Fast (Flash)' : 'Hybrid Balanced'}
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleCloudFast}
+            className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              useCloudFast
+                ? 'text-white bg-slate-900 border-slate-900 hover:bg-slate-800'
+                : 'text-slate-700 bg-slate-100 border-slate-300 hover:bg-slate-200'
             }`}
           >
-            {isOnline ? 'Online' : 'Offline Mode'}
-          </span>
+            {useCloudFast ? 'Using Cloud Fast' : 'Switch to Cloud Fast'}
+          </button>
         </div>
       </div>
 

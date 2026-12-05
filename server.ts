@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import compression from 'compression';
 import { GoogleGenAI, Type } from '@google/genai';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { createServer as createViteServer } from 'vite';
 
 dotenv.config();
@@ -16,6 +18,174 @@ const PORT = Number(process.env.PORT || 3000);
 const IS_DEV = process.env.NODE_ENV !== 'production';
 const ENV_MODE = process.env.ENV || (IS_DEV ? 'development' : 'production');
 const GEMINI_CLOUD_MODEL = process.env.GEMINI_CLOUD_MODEL || 'gemini-3.5-flash';
+
+// Cloud LLM routing chain: 1) OmniRoute local gateway, 2) Groq Cloud, 3) Gemini direct
+const OMNIROUTE_BASE_URL = (process.env.OMNIROUTE_BASE_URL || 'http://localhost:20128/v1').trim();
+const OMNIROUTE_API_KEY = (process.env.OMNIROUTE_API_KEY || 'omniroute-local').trim();
+const OMNIROUTE_MODEL = (process.env.OMNIROUTE_MODEL || 'auto').trim();
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
+const GROQ_MODEL = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+
+// Explanation languages supported for audits and counter-clauses
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  ms: 'Bahasa Melayu',
+  zh: 'Mandarin Chinese',
+  ta: 'Tamil',
+};
+
+// Verified Malaysian statutory allowlist: the ONLY provisions that may be cited.
+// Contracts Act 1950 ss.75, 29, 24; Specific Relief Act 1950 s.7(2); Distress Act 1951 s.5.
+const STATUTORY_ALLOWLIST =
+  'Contracts Act 1950 (Act 136) s.75 - compensation for breach where penalty stipulated; ' +
+  'Contracts Act 1950 (Act 136) s.29 - agreements in restraint of legal proceedings void; ' +
+  'Contracts Act 1950 (Act 136) s.24 - what considerations and objects are lawful; ' +
+  'Specific Relief Act 1950 (Act 137) s.7(2) - recovery of specific immovable property; ' +
+  'Distress Act 1951 (Act 255) s.5 - application for warrant of distress.';
+
+function normalizeLanguage(raw: unknown): 'en' | 'ms' | 'zh' | 'ta' {
+  const value = typeof raw === 'string' ? raw.toLowerCase().trim() : '';
+  return value === 'ms' || value === 'zh' || value === 'ta' ? value : 'en';
+}
+
+async function postChatCompletions(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  userPrompt: string,
+  timeoutMs: number,
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'User-Agent': 'ClauseGuard/1.0',
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.2,
+        max_tokens: 2000,
+        response_format: { type: 'json_object' },
+      }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Chat completions provider ${baseUrl} returned ${resp.status}`);
+    }
+    const data = (await resp.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      throw new Error(`Chat completions provider ${baseUrl} returned no content`);
+    }
+    const cleaned = content
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    return cleaned;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseJsonLoose(raw: string): Record<string, unknown> {
+  return JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')) as Record<string, unknown>;
+}
+
+/**
+ * Routed structured-JSON generation: OmniRoute local -> Groq Cloud -> Gemini direct.
+ * Falls back to Gemini only when both OpenAI-compatible providers are unset or unavailable.
+ */
+async function generateStructuredJson(params: {
+  systemPrompt: string;
+  userPrompt: string;
+  geminiSchema: object;
+  requiredKeys?: string[];
+}): Promise<Record<string, unknown>> {
+  let lastError: unknown = null;
+
+  const validate = (parsed: Record<string, unknown>): Record<string, unknown> => {
+    if (params.requiredKeys) {
+      const missing = params.requiredKeys.filter((key) => {
+        const value = parsed[key];
+        return typeof value !== 'string' || value.trim().length === 0;
+      });
+      if (missing.length > 0) {
+        throw new Error(`Provider JSON missing required fields: ${missing.join(', ')}`);
+      }
+    }
+    return parsed;
+  };
+
+  // 1. OmniRoute local gateway (short timeout so an idle gateway never stalls requests)
+  try {
+    const content = await postChatCompletions(
+      OMNIROUTE_BASE_URL,
+      OMNIROUTE_API_KEY,
+      OMNIROUTE_MODEL,
+      params.systemPrompt,
+      params.userPrompt,
+      45000,
+    );
+    return validate(parseJsonLoose(content));
+  } catch (err) {
+    lastError = err;
+  }
+
+  // 2. Groq Cloud (OpenAI-compatible; only universally supported params)
+  if (GROQ_API_KEY) {
+    try {
+      const content = await postChatCompletions(
+        GROQ_BASE_URL,
+        GROQ_API_KEY,
+        GROQ_MODEL,
+        params.systemPrompt,
+        params.userPrompt,
+        25000,
+      );
+      return validate(parseJsonLoose(content));
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // 3. Gemini direct fallback
+  try {
+    const ai = getGenAiClient();
+    const response = await generateWithFallback(ai, {
+      contents: params.userPrompt,
+      config: {
+        systemInstruction: params.systemPrompt,
+        temperature: 0.2,
+        maxOutputTokens: 650,
+        responseMimeType: 'application/json',
+        responseSchema: params.geminiSchema as never,
+      },
+    });
+    return validate(
+      JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>,
+    );
+  } catch (err) {
+    lastError = err;
+  }
+
+  throw new Error(
+    `All LLM providers failed (OmniRoute at ${OMNIROUTE_BASE_URL}, Groq, Gemini). ` +
+      `Last error: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+  );
+}
 const FALLBACK_MODELS = [
   ...new Set([
     GEMINI_CLOUD_MODEL,
@@ -271,6 +441,11 @@ function getGenAiClient(): GoogleGenAI {
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+
+  // Gzip compression for all text responses (HTML, JS, CSS, JSON)
+  // This alone cuts ~65% off the JS bundle transfer size.
+  app.use(compression());
+
   app.use(express.json({ limit: '8mb' }));
 
   // Baseline security headers (iframe-compatible)
@@ -308,10 +483,11 @@ async function startServer() {
 
   app.post('/api/v1/audit-clause', securityMiddleware, async (req, res) => {
     try {
-      const { clause_id, redacted_text, jurisdiction = 'Malaysia' } = req.body as {
+      const { clause_id, redacted_text, jurisdiction = 'Malaysia', language } = req.body as {
         clause_id?: unknown;
         redacted_text?: unknown;
         jurisdiction?: unknown;
+        language?: unknown;
       };
 
       if (typeof clause_id !== 'string' || !SAFE_CLAUSE_ID_RE.test(clause_id)) {
@@ -326,43 +502,44 @@ async function startServer() {
         typeof jurisdiction === 'string' && ALLOWED_JURISDICTIONS.has(jurisdiction)
           ? jurisdiction
           : 'Malaysia';
+      const safeLanguage = normalizeLanguage(language);
 
       const scrubbed = scrubPiiServer(redacted_text);
-      const ai = getGenAiClient();
 
-      const response = await generateWithFallback(ai, {
-        contents: [
-          `Analyze this redacted contract clause under ${safeJurisdiction} legal principles.`,
-          `Clause ID: ${clause_id}`,
-          `Redacted Clause Text:\n${scrubbed.redactedText}`,
-        ].join('\n\n'),
-        config: {
-          systemInstruction:
-            'You are ClauseGuard, an objective legal contract risk auditor. Assess risk accurately (LOW, MEDIUM, HIGH), provide a concise plain-English summary, and list concrete red flags if unfair or predatory.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              clauseTitle: { type: Type.STRING },
-              riskLevel: { type: Type.STRING, enum: ['LOW', 'MEDIUM', 'HIGH'] },
-              plainEnglishSummary: { type: Type.STRING },
-              redFlags: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-            },
-            required: ['clauseTitle', 'riskLevel', 'plainEnglishSummary', 'redFlags'],
+      const auditGeminiSchema = {
+        type: Type.OBJECT,
+        properties: {
+          clauseTitle: { type: Type.STRING },
+          riskLevel: { type: Type.STRING, enum: ['LOW', 'MEDIUM', 'HIGH'] },
+          plainEnglishSummary: { type: Type.STRING },
+          redFlags: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
           },
         },
-      });
-
-      const raw = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(raw) as {
-        clauseTitle?: unknown;
-        riskLevel?: unknown;
-        plainEnglishSummary?: unknown;
-        redFlags?: unknown;
+        required: ['clauseTitle', 'riskLevel', 'plainEnglishSummary', 'redFlags'],
       };
+
+      const systemPrompt = [
+        'You are ClauseGuard, an objective legal contract risk auditor. Assess risk accurately (LOW, MEDIUM, HIGH), provide a concise plain-language summary, and list concrete red flags if unfair or predatory.',
+        `Write the clauseTitle, plainEnglishSummary, and redFlags in ${LANGUAGE_NAMES[safeLanguage]}.`,
+        `You may only cite Malaysian statutes from this verified allowlist: ${STATUTORY_ALLOWLIST}`,
+        'Never cite or reference Section 28 of any act.',
+        'Return ONLY valid JSON with keys: clauseTitle (2-5 words), riskLevel (LOW|MEDIUM|HIGH), plainEnglishSummary (1-2 sentences), redFlags (array of short strings, empty if LOW).',
+      ].join(' ');
+
+      const userPrompt = [
+        `Analyze this redacted contract clause under ${safeJurisdiction} legal principles.`,
+        `Clause ID: ${clause_id}`,
+        `Redacted Clause Text:\n${scrubbed.redactedText}`,
+      ].join('\n\n');
+
+      const parsed = await generateStructuredJson({
+        systemPrompt,
+        userPrompt,
+        geminiSchema: auditGeminiSchema,
+        requiredKeys: ['clauseTitle', 'plainEnglishSummary'],
+      });
 
       const safeSummary = scrubPiiServer(String(parsed.plainEnglishSummary ?? '')).redactedText.slice(0, 2000);
       const safeTitle = scrubPiiServer(String(parsed.clauseTitle ?? 'Reviewed Clause')).redactedText.slice(0, 240);
@@ -387,10 +564,11 @@ async function startServer() {
 
   app.post('/api/v1/counter-clause', securityMiddleware, async (req, res) => {
     try {
-      const { clause_id, raw_text, jurisdiction = 'Malaysia' } = req.body as {
+      const { clause_id, raw_text, jurisdiction = 'Malaysia', language } = req.body as {
         clause_id?: unknown;
         raw_text?: unknown;
         jurisdiction?: unknown;
+        language?: unknown;
       };
 
       if (typeof clause_id !== 'string' || !SAFE_CLAUSE_ID_RE.test(clause_id)) {
@@ -405,41 +583,41 @@ async function startServer() {
         typeof jurisdiction === 'string' && ALLOWED_JURISDICTIONS.has(jurisdiction)
           ? jurisdiction
           : 'Malaysia';
+      const safeLanguage = normalizeLanguage(language);
 
       const scrubbed = scrubPiiServer(raw_text);
-      const ai = getGenAiClient();
 
-      const response = await generateWithFallback(ai, {
-        contents: [
-          `Jurisdiction: ${safeJurisdiction}`,
-          `Clause ID: ${clause_id}`,
-          `Redacted Clause Text:\n${scrubbed.redactedText}`,
-          'State the core legal concern in 1-2 sentences and draft a concise, balanced, enforceable counter-clause preserving legitimate commercial protections without predatory penalties or waived statutory rights.',
-        ].join('\n\n'),
-        config: {
-          systemInstruction:
-            'You are senior commercial and tenancy legal counsel. Return concise, direct legal redlines: a brief legal concern and a balanced, enforceable counter-clause. Preserve any [REDACTED] placeholders verbatim.',
-          temperature: 0.2,
-          maxOutputTokens: 650,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              risk_level: { type: Type.STRING, enum: ['LOW', 'MEDIUM', 'HIGH'] },
-              legal_concern: { type: Type.STRING },
-              suggested_counter_clause: { type: Type.STRING },
-            },
-            required: ['risk_level', 'legal_concern', 'suggested_counter_clause'],
-          },
+      const counterGeminiSchema = {
+        type: Type.OBJECT,
+        properties: {
+          risk_level: { type: Type.STRING, enum: ['LOW', 'MEDIUM', 'HIGH'] },
+          legal_concern: { type: Type.STRING },
+          suggested_counter_clause: { type: Type.STRING },
         },
-      });
-
-      const raw = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(raw) as {
-        risk_level?: unknown;
-        legal_concern?: unknown;
-        suggested_counter_clause?: unknown;
+        required: ['risk_level', 'legal_concern', 'suggested_counter_clause'],
       };
+
+      const systemPrompt = [
+        'You are senior commercial and tenancy legal counsel. Return concise, direct legal redlines: a brief legal concern and a balanced, enforceable counter-clause. Preserve any [REDACTED...] and [NAME_...] placeholders verbatim.',
+        `Write legal_concern and suggested_counter_clause in ${LANGUAGE_NAMES[safeLanguage]}.`,
+        `You may only cite Malaysian statutes from this verified allowlist: ${STATUTORY_ALLOWLIST}`,
+        'Never cite or reference Section 28 of any act.',
+        'Return ONLY valid JSON with keys: risk_level (LOW|MEDIUM|HIGH), legal_concern, suggested_counter_clause.',
+      ].join(' ');
+
+      const userPrompt = [
+        `Jurisdiction: ${safeJurisdiction}`,
+        `Clause ID: ${clause_id}`,
+        `Redacted Clause Text:\n${scrubbed.redactedText}`,
+        'State the core legal concern in 1-2 sentences and draft a concise, balanced, enforceable counter-clause preserving legitimate commercial protections without predatory penalties or waived statutory rights.',
+      ].join('\n\n');
+
+      const parsed = await generateStructuredJson({
+        systemPrompt,
+        userPrompt,
+        geminiSchema: counterGeminiSchema,
+        requiredKeys: ['legal_concern', 'suggested_counter_clause'],
+      });
 
       const safeConcern = scrubPiiServer(
         String(
@@ -560,6 +738,129 @@ async function startServer() {
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // TTS endpoint: cloud neural voice synthesis (Edge TTS) for languages that
+  // have no matching local SpeechSynthesisVoice on the user's device (ms, ta).
+  // The frontend always tries window.speechSynthesis first; it only calls this
+  // route when getSupportedVoice() returns null for the active language.
+  // ---------------------------------------------------------------------------
+
+  // Priority-ordered voice list per language tag.
+  const EDGE_VOICE_MAP: Record<string, string[]> = {
+    en:    ['en-US-AriaNeural',    'en-SG-LunaNeural',      'en-US-JennyNeural'],
+    'en-us': ['en-US-AriaNeural', 'en-US-JennyNeural'],
+    'en-sg': ['en-SG-LunaNeural', 'en-US-AriaNeural'],
+    'en-gb': ['en-GB-SoniaNeural','en-US-AriaNeural'],
+    ms:     ['ms-MY-YasminNeural','ms-MY-OsmanNeural'],
+    'ms-my':['ms-MY-YasminNeural','ms-MY-OsmanNeural'],
+    zh:     ['zh-CN-XiaoxiaoNeural','zh-CN-YunxiNeural'],
+    'zh-cn':['zh-CN-XiaoxiaoNeural','zh-CN-YunxiNeural'],
+    'zh-tw':['zh-TW-HsiaoChenNeural','zh-CN-XiaoxiaoNeural'],
+    ta:     ['ta-IN-PallaviNeural','ta-MY-KaniNeural'],
+    'ta-in':['ta-IN-PallaviNeural','ta-MY-KaniNeural'],
+    'ta-my':['ta-MY-KaniNeural',  'ta-IN-PallaviNeural'],
+  };
+
+  const TTS_MAX_CHARS = 4000;
+  // Server-side LRU cache: keyed by lang+sha256(text), holds the MP3 Buffer.
+  // This is the main speed win — identical text (same clause, same language)
+  // plays instantly on the second click and for all subsequent users.
+  const TTS_CACHE_MAX = 120;
+  const ttsCache = new Map<string, Buffer>();
+  const ttsInFlight = new Map<string, Promise<Buffer>>();
+
+  function cacheTts(key: string, buf: Buffer): void {
+    if (ttsCache.has(key)) {
+      ttsCache.delete(key); // refresh LRU order
+    } else if (ttsCache.size >= TTS_CACHE_MAX) {
+      ttsCache.delete(ttsCache.keys().next().value!);
+    }
+    ttsCache.set(key, buf);
+  }
+
+  async function synthesiseTts(text: string, langKey: string): Promise<{ mp3: Buffer; voice: string; cached: boolean }> {
+    const crypto = await import('node:crypto');
+    const key = `${langKey}:${crypto.createHash('sha256').update(text).digest('hex')}`;
+
+    const hit = ttsCache.get(key);
+    if (hit) {
+      cacheTts(key, hit); // refresh LRU
+      return { mp3: hit, voice: '(cached)', cached: true };
+    }
+
+    const pending = ttsInFlight.get(key);
+    if (pending) {
+      const mp3 = await pending;
+      return { mp3, voice: '(deduped)', cached: true };
+    }
+
+    const voices = EDGE_VOICE_MAP[langKey] ?? EDGE_VOICE_MAP.en;
+    const task = (async (): Promise<Buffer> => {
+      let lastError: unknown = null;
+      for (const voice of voices) {
+        try {
+          const tts = new MsEdgeTTS();
+          await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+          const { audioStream } = await tts.toStream(text);
+          const chunks: Buffer[] = [];
+          for await (const chunk of audioStream) chunks.push(chunk as Buffer);
+          const mp3 = Buffer.concat(chunks);
+          if (mp3.length < 128) throw new Error('Empty audio payload');
+          cacheTts(key, mp3);
+          return mp3;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError ?? new Error('All voices failed');
+    })();
+
+    ttsInFlight.set(key, task);
+    try {
+      const mp3 = await task;
+      const usedVoice = voices[0];
+      return { mp3, voice: usedVoice, cached: false };
+    } finally {
+      ttsInFlight.delete(key);
+    }
+  }
+
+  // No auth middleware: text here is already PII-redacted by the client.
+  app.post('/api/v1/tts', async (req, res) => {
+    try {
+      const { text, language } = req.body as { text?: unknown; language?: unknown };
+
+      if (typeof text !== 'string' || text.trim().length === 0) {
+        res.status(400).json({ detail: 'text must be a non-empty string.' });
+        return;
+      }
+      if (text.length > TTS_MAX_CHARS) {
+        res.status(400).json({ detail: `text must be ${TTS_MAX_CHARS} characters or fewer.` });
+        return;
+      }
+
+      const langKey = typeof language === 'string' ? language.toLowerCase().trim() : 'en';
+      // Hard-cap the spoken text so Tamil/ZH synthesis stays fast (< 500 chars reads in ~3s)
+      const spoken = text.trim().slice(0, 500);
+
+      try {
+        const { mp3, voice, cached } = await synthesiseTts(spoken, langKey);
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Content-Length', mp3.length);
+        res.setHeader('X-TTS-Voice', voice);
+        res.setHeader('X-TTS-Cached', cached ? '1' : '0');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(mp3);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'TTS synthesis failed.';
+        res.status(502).json({ detail: `Cloud TTS unavailable: ${msg}` });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'TTS endpoint error.';
+      res.status(500).json({ detail: message });
+    }
+  });
+
   if (IS_DEV) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -568,14 +869,43 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+
+    // Vite-hashed assets (index-abc123.js) are content-addressed — safe to
+    // cache for 1 year. The HTML itself must stay short-lived.
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+        etag: false,
+      }),
+    );
+
+    // Everything else in dist (index.html, favicon, etc.) — revalidate each request
+    app.use(express.static(distDir, { maxAge: 0 }));
+
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ClauseGuard server listening on http://0.0.0.0:${PORT}`);
+  const serverInstance = app.listen(PORT, '0.0.0.0', () => {
+    const addr = serverInstance.address();
+    const boundPort = typeof addr === 'object' && addr ? addr.port : PORT;
+    console.log(`ClauseGuard server listening on http://0.0.0.0:${boundPort}`);
+  });
+
+  serverInstance.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`Port ${PORT} is already in use. Retrying with a free random port...`);
+      const retryInstance = app.listen(0, '0.0.0.0', () => {
+        const addr = retryInstance.address();
+        const boundPort = typeof addr === 'object' && addr ? addr.port : 0;
+        console.log(`ClauseGuard server listening on http://0.0.0.0:${boundPort}`);
+      });
+    } else {
+      console.error('Server error:', err);
+    }
   });
 }
 

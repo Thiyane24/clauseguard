@@ -11,10 +11,18 @@ import { redactPII } from './piiRedactor';
 import type {
   AuditInferenceSource,
   CounterClauseResult,
+  ExplanationLanguage,
   Jurisdiction,
   NanoAvailability,
   RiskLevel,
 } from './types';
+
+const LANGUAGE_LABELS: Record<ExplanationLanguage, string> = {
+  en: 'English',
+  ms: 'Bahasa Melayu',
+  zh: 'Mandarin Chinese',
+  ta: 'Tamil',
+};
 
 export const clauseAuditSchema = Schema.object({
   properties: {
@@ -45,6 +53,27 @@ export interface ClauseAuditResponse {
   redFlags: string[];
   inferenceSource: AuditInferenceSource;
   latencyMs: number;
+  sourceIds: string[];
+}
+
+/** Signals used to attach verified statutory source badges to audited clauses. */
+const STATUTE_SIGNALS: Array<{ id: string; re: RegExp }> = [
+  { id: 'MY_CA1950_S75', re: /contracts act[^.]{0,40}\b75\b|\bs\.?\s*75\b|section 75/i },
+  { id: 'MY_CA1950_S29', re: /contracts act[^.]{0,40}\b29\b|\bs\.?\s*29\b|section 29/i },
+  { id: 'MY_CA1950_S24', re: /contracts act[^.]{0,40}\b24\b|\bs\.?\s*24\b|section 24/i },
+  { id: 'MY_SRA1950_S7_2', re: /specific relief[^.]{0,40}\b7\b|\bs\.?\s*7\s*\(2\)/i },
+  { id: 'MY_DISTRESS1951_S5', re: /distress act[^.]{0,40}\b5\b/i },
+];
+
+function detectStatuteIds(summary: string, redFlags: string[]): string[] {
+  const haystack = `${summary}\n${redFlags.join('\n')}`;
+  const ids: string[] = [];
+  for (const signal of STATUTE_SIGNALS) {
+    if (signal.re.test(haystack)) {
+      ids.push(signal.id);
+    }
+  }
+  return ids;
 }
 
 interface ChromeLanguageModelMonitor {
@@ -194,7 +223,7 @@ function normalizeAuditJson(
     redFlags: unknown[];
   }>,
   fallbackTitle: string,
-): Omit<ClauseAuditResponse, 'inferenceSource' | 'latencyMs'> {
+): Omit<ClauseAuditResponse, 'inferenceSource' | 'latencyMs' | 'sourceIds'> {
   const riskRaw = String(parsed.riskLevel ?? 'MEDIUM').toUpperCase();
   const riskLevel: RiskLevel =
     riskRaw === 'HIGH' || riskRaw === 'LOW' || riskRaw === 'MEDIUM' ? riskRaw : 'MEDIUM';
@@ -251,9 +280,11 @@ async function auditClauseOnDevice(params: {
   fallbackTitle: string;
   safeClauseText: string;
   jurisdiction: Jurisdiction;
-}): Promise<Omit<ClauseAuditResponse, 'latencyMs'>> {
+  language: ExplanationLanguage;
+}): Promise<Omit<ClauseAuditResponse, 'latencyMs' | 'sourceIds'>> {
+  const languageName = LANGUAGE_LABELS[params.language];
   const compactPrompt = [
-    `Audit this ${params.jurisdiction} contract clause. Reply with compact JSON only:`,
+    `Audit this ${params.jurisdiction} contract clause. Reply with compact JSON only. Write plainEnglishSummary and redFlags in ${languageName}.`,
     `{"clauseTitle":"2-4 word title","riskLevel":"LOW|MEDIUM|HIGH","plainEnglishSummary":"1 concise sentence explaining the risk or obligation","redFlags":["up to 2 short risk phrases, or empty if LOW"]}`,
     `Clause:\n${params.safeClauseText}`,
   ].join('\n');
@@ -294,19 +325,29 @@ async function auditClauseOnDevice(params: {
   };
 }
 
+export let forceCloudAi = false;
+
+export function setForceCloudAi(val: boolean) {
+  forceCloudAi = val;
+}
+
 export async function auditClauseHybrid(params: {
   clauseId: string;
   fallbackTitle: string;
   redactedText: string;
   jurisdiction: Jurisdiction;
+  language?: ExplanationLanguage;
+  customTerms?: string[];
 }): Promise<ClauseAuditResponse> {
   const start = performance.now();
-  const safeClauseText = redactPII(params.redactedText).redactedText;
+  const language: ExplanationLanguage = params.language ?? 'en';
+  const safeClauseText = redactPII(params.redactedText, params.customTerms).redactedText;
 
   // Complexity-aware routing: run up to 3 routine/short clauses locally on Gemini Nano ($0.00)
   // and offload long or excess clauses in parallel to Cloud Gemini Flash with a 12s timeout guard.
   const nanoStatus = await checkNanoAvailability();
   if (
+    !forceCloudAi &&
     nanoStatus === 'available' &&
     safeClauseText.length <= ON_DEVICE_MAX_CHARS &&
     localClausesDispatched < MAX_ON_DEVICE_CLAUSES_PER_AUDIT
@@ -317,9 +358,11 @@ export async function auditClauseHybrid(params: {
         fallbackTitle: params.fallbackTitle,
         safeClauseText,
         jurisdiction: params.jurisdiction,
+        language,
       });
       return {
         ...localResult,
+        sourceIds: detectStatuteIds(localResult.plainEnglishSummary, localResult.redFlags),
         latencyMs: Math.round(performance.now() - start),
       };
     } catch {
@@ -329,30 +372,17 @@ export async function auditClauseHybrid(params: {
 
   const prompt = [
     `You are ClauseGuard, a strict legal contract risk auditor for ${params.jurisdiction} law.`,
+    `Write clauseTitle, plainEnglishSummary, and redFlags in ${LANGUAGE_LABELS[language]}.`,
     'Analyze the following REDACTED contract clause and output JSON matching the schema.',
     'Identify unfair penalties, unilateral termination/eviction, waived statutory rights, hidden indemnities, or excessive lock-ins.',
+    'If citing Malaysian statutes, use only: Contracts Act 1950 ss.75, 29, 24; Specific Relief Act 1950 s.7(2); Distress Act 1951 s.5. Never cite Section 28 of any act.',
     'If the clause is balanced and standard, mark riskLevel as LOW and keep redFlags empty.',
     `Clause text:\n${safeClauseText}`,
   ].join('\n\n');
 
+  // Primary cloud path: ClauseGuard backend (OmniRoute -> Groq -> Gemini) which
+  // enforces the selected explanation language and the statutory allowlist.
   try {
-    // Single-turn generateContent() only (startChat is unsupported on-device)
-    const result = await hybridClauseModel.generateContent(prompt);
-    const rawJson = result.response.text();
-    const parsed = parseJsonResponse(rawJson);
-    const normalized = normalizeAuditJson(parsed, params.fallbackTitle);
-    const source: AuditInferenceSource =
-      result.response.inferenceSource === InferenceSource.ON_DEVICE
-        ? 'ON_DEVICE'
-        : 'IN_CLOUD';
-
-    return {
-      ...normalized,
-      inferenceSource: source,
-      latencyMs: Math.round(performance.now() - start),
-    };
-  } catch (hybridErr) {
-    // Fallback to ClauseGuard server-side Gemini endpoint when client Firebase AI Logic API is unavailable
     const headers = await getAuthHeaders();
     const res = await fetch('/api/v1/audit-clause', {
       method: 'POST',
@@ -361,6 +391,7 @@ export async function auditClauseHybrid(params: {
         clause_id: params.clauseId,
         redacted_text: safeClauseText,
         jurisdiction: params.jurisdiction,
+        language,
       }),
     });
 
@@ -369,7 +400,7 @@ export async function auditClauseHybrid(params: {
       const msg =
         (errBody as { detail?: string; error?: string }).detail ||
         (errBody as { error?: string }).error ||
-        (hybridErr instanceof Error ? hybridErr.message : 'Clause audit failed');
+        `Clause audit failed (${res.status})`;
       throw new Error(msg);
     }
 
@@ -382,10 +413,34 @@ export async function auditClauseHybrid(params: {
     const normalized = normalizeAuditJson(data, params.fallbackTitle);
     return {
       ...normalized,
+      sourceIds: detectStatuteIds(normalized.plainEnglishSummary, normalized.redFlags),
       inferenceSource: 'IN_CLOUD',
       latencyMs: Math.round(performance.now() - start),
     };
+  } catch {
+    // Secondary cloud fallback: client-side Firebase AI Logic model
+    try {
+      const result = await hybridClauseModel.generateContent(prompt);
+      const rawJson = result.response.text();
+      const parsed = parseJsonResponse(rawJson);
+      const normalized = normalizeAuditJson(parsed, params.fallbackTitle);
+      const source: AuditInferenceSource =
+        result.response.inferenceSource === InferenceSource.ON_DEVICE
+          ? 'ON_DEVICE'
+          : 'IN_CLOUD';
+
+      return {
+        ...normalized,
+        sourceIds: detectStatuteIds(normalized.plainEnglishSummary, normalized.redFlags),
+        inferenceSource: source,
+        latencyMs: Math.round(performance.now() - start),
+      };
+    } catch {
+      // final error path rethrows below
+    }
   }
+
+  throw new Error('Clause audit failed: cloud providers unreachable.');
 }
 
 const inFlightCounterRequests = new Map<string, Promise<CounterClauseResult>>();
@@ -394,6 +449,8 @@ export async function requestCounterClause(params: {
   clauseId: string;
   redactedText: string;
   jurisdiction: Jurisdiction;
+  language?: ExplanationLanguage;
+  customTerms?: string[];
 }): Promise<CounterClauseResult> {
   const existing = inFlightCounterRequests.get(params.clauseId);
   if (existing) {
@@ -403,7 +460,7 @@ export async function requestCounterClause(params: {
   const requestPromise = (async () => {
     const headers = await getAuthHeaders();
     // Privacy invariant: re-run redactPII so unredacted text can never leave the client
-    const safeClauseText = redactPII(params.redactedText).redactedText;
+    const safeClauseText = redactPII(params.redactedText, params.customTerms).redactedText;
     const res = await fetch('/api/v1/counter-clause', {
       method: 'POST',
       headers,
@@ -411,6 +468,7 @@ export async function requestCounterClause(params: {
         clause_id: params.clauseId,
         raw_text: safeClauseText,
         jurisdiction: params.jurisdiction,
+        language: params.language ?? 'en',
       }),
     });
 

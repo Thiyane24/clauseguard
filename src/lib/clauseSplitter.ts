@@ -33,7 +33,10 @@ function extractClauseTitle(block: string, fallbackIndex: number): { num: string
   return { num: String(fallbackIndex), title: `Section ${fallbackIndex}` };
 }
 
-export function splitContractIntoClauses(rawContract: string): ParsedClause[] {
+export function splitContractIntoClauses(
+  rawContract: string,
+  customTerms?: string[],
+): ParsedClause[] {
   const normalized = rawContract
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -86,7 +89,7 @@ export function splitContractIntoClauses(rawContract: string): ParsedClause[] {
 
   return meaningfulBlocks.map((rawBlock, index) => {
     const { num, title } = extractClauseTitle(rawBlock, index + 1);
-    const redaction = redactPII(rawBlock);
+    const redaction = redactPII(rawBlock, customTerms);
     return {
       clauseId: `clause-${index + 1}`,
       clauseNumber: num,

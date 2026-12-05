@@ -34,6 +34,7 @@ def create_counter_clause(
             clause_id=payload.clause_id,
             redacted_text=scrubbed.redacted_text,
             jurisdiction=payload.jurisdiction,
+            language=payload.language,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

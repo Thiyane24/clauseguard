@@ -12,7 +12,8 @@ def test_health_endpoint():
 
 
 def test_counter_clause_contract(monkeypatch):
-    def fake_generate(clause_id: str, redacted_text: str, jurisdiction: str):
+    def fake_generate(clause_id: str, redacted_text: str, jurisdiction: str, language: str = "en"):
+        assert language in ("en", "ms", "zh", "ta")
         assert "940822-10-6142" not in redacted_text
         return GeminiCounterClauseOutput(
             risk_level="HIGH",
@@ -33,6 +34,7 @@ def test_counter_clause_contract(monkeypatch):
                 "and Utility Deposits plus 3 months penalty."
             ),
             "jurisdiction": "Malaysia",
+            "language": "ms",
         },
     )
 

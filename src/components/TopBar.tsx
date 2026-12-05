@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { ChevronDown, LogOut, User as UserIcon } from 'lucide-react';
+import { ChevronDown, Clapperboard, FlaskConical, Globe, LogOut, Square, User as UserIcon } from 'lucide-react';
+import { t } from '../lib/i18n';
+import type { ExplanationLanguage } from '../lib/types';
 
 export type ActiveSection = 'workspace' | 'scanner' | 'saved';
+
+export const LANGUAGE_OPTIONS: Array<{
+  id: ExplanationLanguage;
+  label: string;
+}> = [
+  { id: 'en', label: 'English' },
+  { id: 'ms', label: 'Bahasa Melayu' },
+  { id: 'zh', label: '中文' },
+  { id: 'ta', label: 'தமிழ்' },
+];
 
 interface TopBarProps {
   activeSection: ActiveSection;
@@ -11,6 +23,12 @@ interface TopBarProps {
   user: User;
   authLoading: boolean;
   onSignOut: () => void;
+  demoMode: boolean;
+  onToggleDemoMode: () => void;
+  language: ExplanationLanguage;
+  onLanguageChange: (lang: ExplanationLanguage) => void;
+  autoPlayRunning?: boolean;
+  onAutoPlay?: () => void;
 }
 
 function getInitials(user: User): string {
@@ -30,6 +48,12 @@ export function TopBar({
   user,
   authLoading,
   onSignOut,
+  demoMode,
+  onToggleDemoMode,
+  language,
+  onLanguageChange,
+  autoPlayRunning = false,
+  onAutoPlay,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,7 +69,7 @@ export function TopBar({
   }, []);
 
   const displayLabel = user.isAnonymous
-    ? 'Guest Session'
+    ? t(language, 'guestSession')
     : user.displayName || user.email || 'Workspace User';
 
   const secondaryLabel = user.isAnonymous
@@ -76,7 +100,7 @@ export function TopBar({
                 : ''
             }`}
           >
-            Audit Workspace
+            {t(language, 'auditWorkspace')}
           </button>
           <button
             type="button"
@@ -87,7 +111,7 @@ export function TopBar({
                 : ''
             }`}
           >
-            Photo Scan
+            {t(language, 'photoScan')}
           </button>
           <button
             type="button"
@@ -98,16 +122,91 @@ export function TopBar({
                 : ''
             }`}
           >
-            Saved Audits
+            {t(language, 'savedAudits')}
           </button>
           <button
             type="button"
             onClick={onOpenExport}
             className="py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer hover:text-slate-900"
           >
-            Export Report
+            {t(language, 'exportReport')}
           </button>
         </nav>
+
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Auto-Play Demo button */}
+          {onAutoPlay && (
+            <button
+              type="button"
+              onClick={onAutoPlay}
+              aria-pressed={autoPlayRunning}
+              title="Auto-Play Demo: guided hands-free walkthrough of the full workflow"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                autoPlayRunning
+                  ? 'text-white bg-sky-600 border-sky-600 hover:bg-sky-700'
+                  : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {autoPlayRunning ? (
+                <><Square className="w-3 h-3 fill-current" />Stop Demo</>
+              ) : (
+                <><Clapperboard className="w-3.5 h-3.5" />Auto-Play Demo</>
+              )}
+            </button>
+          )}
+
+          {/* Demo Mode toggle */}
+          <button
+            type="button"
+            onClick={onToggleDemoMode}
+            aria-pressed={demoMode}
+            title="Load a pre-audited 6-clause Malaysian tenancy contract without any network call"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              demoMode
+                ? 'text-emerald-800 bg-emerald-50 border-emerald-300'
+                : 'text-slate-600 bg-white border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            <FlaskConical className={`w-3.5 h-3.5 ${demoMode ? 'text-emerald-700' : 'text-slate-400'}`} />
+            {t(language, 'demoMode')}
+            <span
+              aria-hidden="true"
+              className={`w-7 h-4 rounded-full relative transition-colors ${
+                demoMode ? 'bg-emerald-500' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 w-3 h-3 bg-white rounded-full shadow transition-all ${
+                  demoMode ? 'left-3.5' : 'left-0.5'
+                }`}
+              />
+            </span>
+          </button>
+
+          {/* Explanation language selector: passed to local Gemini Nano prompts and backend API calls */}
+          <div
+            role="group"
+            aria-label={t(language, 'explanationLanguage')}
+            className="inline-flex flex-wrap items-center gap-0.5 p-0.5 bg-slate-100 border border-slate-200 rounded-lg"
+          >
+            <Globe className="w-3.5 h-3.5 text-slate-500 mx-1 shrink-0" />
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onLanguageChange(opt.id)}
+                aria-pressed={language === opt.id}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  language === opt.id
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="relative shrink-0" ref={menuRef}>
           <button
@@ -159,7 +258,7 @@ export function TopBar({
                 className="w-full px-4 py-2 text-left text-xs font-medium text-red-800 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Sign Out
+                {t(language, 'signOut')}
               </button>
             </div>
           )}

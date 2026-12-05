@@ -2,14 +2,15 @@ ClauseGuard
 
 Privacy-First, Multilingual Contract Protection & Voice Legal Assistant for Malaysia
 
-Built for the ATOX × TAMAPUSC Malaysia AI Hackathon 2026 (Asia Pacific University, Kuala Lumpur) — Inclusive Services & Language Accessibility Track
+Built for the ATOX × TAMAPUSC Malaysia AI Hackathon 2026 (Asia Pacific University, Kuala Lumpur), Inclusive Services & Language Accessibility Track
 
 Live Prototype: https://clauseguard-l5dq.onrender.com
+
 Live demo: https://youtu.be/wtsb92pcicE
 
 The Story Behind ClauseGuard
 
-Moving to a new country, starting a new job, or signing your first lease shouldn't require a law degree—or force you to surrender your personal privacy.
+Moving to a new country, starting a new job, or signing your first lease shouldn't require a law degree or force you to surrender your personal privacy.
 
 Every day in Malaysia, international students, international workers, people who cannot read, and visually impaired individuals are handed dense, multi-page tenancy agreements, employment contracts, and service terms they must sign before securing housing, work, or essential services.
 

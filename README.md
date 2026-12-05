@@ -16,9 +16,9 @@ Every day in Malaysia, international students, international workers, people who
 
 Too often, they face an impossible choice:
 
-Sign blind—risking unfair deposit forfeitures, unlawful lockouts, or exploitative clauses buried in dense English legalese they cannot read or verify under Malaysian law.
+Sign blind risking unfair deposit forfeitures, unlawful lockouts, or exploitative clauses buried in dense English legalese they cannot read or verify under Malaysian law.
 
-Ask for help or paste into public AI tools—exposing their most sensitive personal records (MyKad/passport numbers, +60 phone numbers, bank accounts, and home addresses) onto external cloud servers where data can be logged, stored, or leaked.
+Ask for help or paste into public AI tools exposing their most sensitive personal records (MyKad/passport numbers, +60 phone numbers, bank accounts, and home addresses) onto external cloud servers where data can be logged, stored, or leaked.
 
 ClauseGuard closes that gap. It acts as a private, multilingual legal companion that reads contracts aloud, explains risky clauses in plain language, and grounds every warning in verified Malaysian statutes—while keeping 100% of personal data locked strictly inside the user's browser session.
 
